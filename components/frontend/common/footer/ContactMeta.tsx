@@ -12,6 +12,11 @@ const ContactMeta = () => {
       mail: "info@aristouniversal.com",
       mailLink: "mailto:info@aristouniversal.com", // Changed mailLink to direct email address
     },
+    {
+      title: "Visit Us",
+      address: "Mahavir Icon, B 408 & 409, Plot 89 & 90, Sector 15, CBD Belapur, Navi Mumbai, Maharashtra 400614",
+     
+    },
   ];
 // 022 2756 0408 / 022 2757 0408/ +919130307464
   return (
@@ -28,6 +33,11 @@ const ContactMeta = () => {
             {contact.mail && (
               <h6 className="info-mail">
                 <a href={contact.mailLink}>{contact.mail}</a>
+              </h6>
+            )}
+            {contact.address && (
+              <h6 className="text-white pe-3">
+                <a>{contact.address}</a>
               </h6>
             )}
           </div>
