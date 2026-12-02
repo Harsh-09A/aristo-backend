@@ -10,9 +10,44 @@ type BlogFormData = {
   body: string;
   images: string[];
   publishStatus: "DRAFT" | "PUBLISHED";
+
+  // SEO fields — sab optional
+  seoTitle?: string;
+  metaDescription?: string;
+  metaKeywords?: string;
+  canonicalUrl?: string;
+  noIndex?: boolean;
 };
 
+// Khaali / sirf-space wali string ko null bana deta hai,
+// taaki database mein "" ki jagah proper NULL save ho.
+function emptyToNull(value?: string) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+// SEO fields ko ek hi jagah se banate hain — create aur update dono use karenge.
+function getSeoData(data: BlogFormData) {
+  return {
+    seoTitle: emptyToNull(data.seoTitle),
+    metaDescription: emptyToNull(data.metaDescription),
+    metaKeywords: emptyToNull(data.metaKeywords),
+    canonicalUrl: emptyToNull(data.canonicalUrl),
+    noIndex: Boolean(data.noIndex),
+  };
+}
+
+// Canonical URL galat likha ho toh pehle hi rok do
+function validateCanonicalUrl(url?: string) {
+  const value = url?.trim();
+  if (!value) return;
+  if (!/^https?:\/\//i.test(value)) {
+    throw new Error("Canonical URL must start with http:// or https://");
+  }
+}
+
 export async function createBlog(data: BlogFormData) {
+  validateCanonicalUrl(data.canonicalUrl);
   const slug = makeSlug(data.title);
 
   // Duplicate check on both title and slug
@@ -33,14 +68,17 @@ export async function createBlog(data: BlogFormData) {
       body: data.body,
       images: data.images,
       publishStatus: data.publishStatus,
+      ...getSeoData(data),
     },
   });
 
   revalidatePath("/dashboard/blogs");
+  revalidatePath("/blog");
   redirect("/dashboard/blogs");
 }
 
 export async function updateBlog(id: string, data: BlogFormData) {
+  validateCanonicalUrl(data.canonicalUrl);
   const slug = makeSlug(data.title);
 
   const existingBlog = await prisma.blog.findFirst({
@@ -62,14 +100,18 @@ export async function updateBlog(id: string, data: BlogFormData) {
       body: data.body,
       images: data.images,
       publishStatus: data.publishStatus,
+      ...getSeoData(data),
     },
   });
 
   revalidatePath("/dashboard/blogs");
+  revalidatePath("/blog");
+  revalidatePath(`/blog/${slug}`); // single blog page ka cache bhi refresh ho
   redirect("/dashboard/blogs");
 }
 
 export async function deleteBlog(id: string) {
   await prisma.blog.delete({ where: { id } });
   revalidatePath("/dashboard/blogs");
+  revalidatePath("/blog");
 }

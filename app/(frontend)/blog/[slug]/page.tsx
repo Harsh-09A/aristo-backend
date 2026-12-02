@@ -1,5 +1,6 @@
 import { getBlogBySlug, getSimilarBlogs } from "@/services/blogs-service";
-import { formatIndianFullDateParts } from "@/utils/helper-functions";
+import { formatIndianFullDateParts, stripHtml } from "@/utils/helper-functions";
+import { SITE_URL, SITE_NAME } from "@/lib/site";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,21 +12,53 @@ type Props = {
 };
 
 // -----------------------------------------------------------------------
-// generateMetadata — dynamic <title> aur meta description har blog ke
-// liye alag set karta hai (SEO ke liye zaroori). Ye function Next.js
-// khud call karta hai, humein kahin se call karne ki zaroorat nahi.
+// generateMetadata — har blog ke liye alag SEO tags (<title>, description,
+// Open Graph, Twitter, canonical, robots). Next.js ye function khud call
+// karta hai.
+//
+// Rule: admin ne SEO field bhari hai toh wahi use hoga, nahi bhari toh
+// blog ke title / body se automatic fallback.
 // -----------------------------------------------------------------------
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const blog = await getBlogBySlug(slug);
 
   if (!blog) {
-    return { title: "Blog Not Found" };
+    return { title: "Blog Not Found", robots: { index: false, follow: false } };
   }
 
+  const title = blog.seoTitle || blog.title;
+  const description = blog.metaDescription || stripHtml(blog.body, 160);
+  const canonical = blog.canonicalUrl || `/blog/${blog.slug}`; // relative ho toh metadataBase se poora URL ban jata hai
+  const cover = blog.images[0]; // cover image social share ke liye
+
   return {
-    title: blog.title,
-    description: blog.body?.slice(0, 160), // pehle 160 characters — meta description ke liye standard length
+    metadataBase: new URL(SITE_URL), // relative URLs ko poora banane ke liye
+    title,
+    description,
+    keywords: blog.metaKeywords
+      ? blog.metaKeywords.split(",").map((k) => k.trim()).filter(Boolean)
+      : undefined,
+    alternates: { canonical },
+    robots: blog.noIndex
+      ? { index: false, follow: false }
+      : { index: true, follow: true },
+    openGraph: {
+      type: "article",
+      title,
+      description,
+      url: canonical,
+      siteName: SITE_NAME,
+      publishedTime: blog.createdAt.toISOString(),
+      modifiedTime: blog.updatedAt.toISOString(),
+      images: cover ? [{ url: cover, alt: blog.title }] : undefined,
+    },
+    twitter: {
+      card: cover ? "summary_large_image" : "summary",
+      title,
+      description,
+      images: cover ? [cover] : undefined,
+    },
   };
 }
 
@@ -43,8 +76,28 @@ export default async function BlogDetailPage({ params }: Props) {
 
   const relatedBlogs = await getSimilarBlogs(blog.id, 3);
 
+  // JSON-LD: Google ko batata hai ki ye ek Article hai (rich results ke liye)
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: blog.seoTitle || blog.title,
+    description: blog.metaDescription || stripHtml(blog.body, 160),
+    image: blog.images[0] ? [new URL(blog.images[0], SITE_URL).toString()] : undefined,
+    datePublished: blog.createdAt.toISOString(),
+    dateModified: blog.updatedAt.toISOString(),
+    mainEntityOfPage: `${SITE_URL}/blog/${blog.slug}`,
+    publisher: { "@type": "Organization", name: SITE_NAME },
+  };
+
   return (
     <section className="blog-detail-section py-5">
+      {/* "<" ko escape kiya hai taaki body mein kuch bhi ho, script tag break na ho */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\u003c"),
+        }}
+      />
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-lg-12 pb-5">

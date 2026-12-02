@@ -232,6 +232,14 @@ model Blog {
   body          String
   images        String[]
   category      String?
+
+  // ---- SEO fields (all optional) ----
+  seoTitle        String?  // <title> tag. Empty => blog title use hoga
+  metaDescription String?  // Google snippet. Empty => body ke pehle 160 chars
+  metaKeywords    String?  // comma separated, e.g. "flats in ulwe, navi mumbai"
+  canonicalUrl    String?  // sirf tab bharo jab same content kisi aur URL par bhi ho
+  noIndex         Boolean  @default(false) // true => Google ko "isko index mat karo"
+
   publishStatus PublishStatus @default(DRAFT)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt

@@ -126,3 +126,22 @@ export const getAreaRange = (data: Project) => {
 
   return `${min} - ${max} Sq.Ft`;
 };
+
+// Rich text editor ka HTML body se plain text banata hai.
+// Meta description fallback ke liye use hota hai (HTML tags description mein nahi jaane chahiye).
+export function stripHtml(html: string | null | undefined, maxLength = 160): string {
+  if (!html) return "";
+
+  const text = html
+    .replace(/<[^>]*>/g, " ") // saare tags hatao
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ") // extra spaces/new lines ek space bana do
+    .trim();
+
+  if (text.length <= maxLength) return text;
+  // word beech mein na kate, isliye last space tak kaato
+  return text.slice(0, maxLength).replace(/\s+\S*$/, "") + "...";
+}
